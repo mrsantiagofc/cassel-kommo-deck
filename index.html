@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Implementação de CRM · Cassel Máquinas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;300;400;600;700;900&display=swap" rel="stylesheet" />
+<script>if (location.search.includes('print=1')) document.documentElement.classList.add('print-mode');</script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --void: #000000;
+  --obsidian: #0A0A0A;
+  --graphite: #1A1A1A;
+  --smoke: #2B2B2B;
+  --steel: #888888;
+  --silver: #AAAAAA;
+  --mist: #CCCCCC;
+  --white: #FFFFFF;
+  --pos: #3dbd6e;
+  --neg: #d95050;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--void);
+  font-family: 'Outfit', sans-serif;
+  color: var(--white);
+  overflow: hidden;
+  user-select: none;
+  cursor: none;
+}
+
+#wave-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+#wave-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 2.5s ease; }
+#wave-bg img.visible { opacity: 1; }
+
+#neural { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .6; }
+
+#spotlight { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle 380px at 50% 50%, rgba(255,255,255,.04) 0%, transparent 70%); transition: background .06s; }
+
+#grain {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: .055;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  animation: grainShift .28s steps(1) infinite;
+}
+@keyframes grainShift {
+  0%   { background-position: 0 0; }
+  25%  { background-position: 80px 45px; }
+  50%  { background-position: -35px 95px; }
+  75%  { background-position: 120px -65px; }
+}
+
+#pulse { position: fixed; inset: 0; z-index: 98; pointer-events: none; background: transparent; }
+#pulse.fire { animation: pulseAnim .5s ease-out forwards; }
+@keyframes pulseAnim {
+  0%   { background: radial-gradient(circle 0px at 50% 50%, rgba(255,255,255,.18) 0%, transparent 100%); }
+  40%  { background: radial-gradient(circle 900px at 50% 50%, rgba(255,255,255,.06) 0%, transparent 100%); }
+  100% { background: transparent; }
+}
+
+#cursor { position: fixed; width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.5); pointer-events: none; z-index: 9999; transform: translate(-50%,-50%); transition: transform .08s ease; }
+#cursor-ring { position: fixed; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.15); pointer-events: none; z-index: 9998; transform: translate(-50%,-50%); transition: transform .25s ease, width .2s, height .2s, opacity .2s; }
+
+#progress { position: fixed; bottom: 0; left: 0; height: 2px; background: rgba(255,255,255,.45); transition: width .35s ease; z-index: 999; box-shadow: 0 0 6px rgba(255,255,255,.2); }
+
+#nav-dots { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; z-index: 999; align-items: center; }
+.nav-dot { width: 4px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); cursor: pointer; transition: background .25s, width .25s; flex-shrink: 0; }
+.nav-dot.dot-active { width: 18px; background: rgba(255,255,255,.65); }
+.nav-dot:hover:not(.dot-active) { background: rgba(255,255,255,.35); }
+
+.nbtn { position: fixed; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: none; color: rgba(255,255,255,.3); font-size: 22px; padding: 24px; z-index: 999; transition: color .2s; }
+.nbtn:hover { color: rgba(255,255,255,.7); }
+#np { left: 0; } #nn { right: 0; }
+
+.deck { width: 100vw; height: 100vh; position: relative; z-index: 4; }
+.slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 64px 80px 64px 72px; opacity: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.slide.active { opacity: 1; pointer-events: all; }
+.slide.center { align-items: center; text-align: center; }
+
+@keyframes slideInRight { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slideInLeft  { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+.slide.anim-right { animation: slideInRight .38s cubic-bezier(.2,.8,.2,1) forwards; }
+.slide.anim-left  { animation: slideInLeft  .38s cubic-bezier(.2,.8,.2,1) forwards; }
+
+.section-tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; color: var(--steel); margin-bottom: 18px; }
+
+.rule { width: 36px; height: 2px; background: var(--white); margin-bottom: 24px; }
+@keyframes ruleGrow { from { width: 0; opacity: 0; } to { width: 36px; opacity: 1; } }
+.slide.active span.rule.an { animation: ruleGrow .5s .04s cubic-bezier(.2,.8,.2,1) both !important; }
+
+.t-cover { font-size: clamp(52px, 7vw, 96px); font-weight: 700; line-height: .97; letter-spacing: -.025em; }
+.t-title  { font-size: clamp(32px, 4vw, 60px); font-weight: 700; line-height: 1.02; letter-spacing: -.02em; max-width: 900px; }
+.t-body   { font-size: clamp(15px, 1.6vw, 19px); font-weight: 300; color: var(--mist); line-height: 1.65; }
+.t-label  { font-size: 11px; font-weight: 700; letter-spacing: .25em; color: var(--silver); text-transform: uppercase; margin-bottom: 10px; }
+
+@keyframes glitch {
+  0%, 90%, 100% { clip-path: none; transform: none; }
+  91% { clip-path: inset(28% 0 55% 0); transform: translate(-3px, 0); }
+  92% { clip-path: inset(60% 0 18% 0); transform: translate(3px, 0); }
+  93% { clip-path: inset(8% 0 72% 0); transform: translate(-2px, 0); }
+  94% { clip-path: none; transform: none; }
+}
+.t-glitch { animation: glitch 6s infinite 1.5s; }
+
+.ghost-num { position: absolute; font-size: clamp(220px, 32vw, 420px); font-weight: 900; color: rgba(255,255,255,.022); letter-spacing: -.06em; pointer-events: none; z-index: 0; line-height: 1; top: 50%; left: 50%; transform: translate(-50%,-50%); white-space: nowrap; }
+
+.section-icon-wrap { position: relative; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; margin-bottom: 28px; }
+.section-icon-glyph { color: rgba(255,255,255,.4); position: relative; z-index: 1; }
+.orbit-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.07); border-top: 1px solid rgba(255,255,255,.38); border-right: 1px solid rgba(255,255,255,.15); animation: orbit 6s linear infinite; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+.grid { display: grid; gap: 1px; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: 1fr 1fr 1fr; }
+.g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.card { background: rgba(22,22,22,.9); padding: 24px 28px; border: 1px solid var(--smoke); transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+.card:hover { transform: scale(1.012); border-color: rgba(255,255,255,.1); }
+.card[onclick] { cursor: pointer; }
+.card.card-active { background: rgba(34,34,34,.98); border-color: rgba(255,255,255,.28); transform: scale(1.012); }
+.card.card-active .card-icon { color: rgba(255,255,255,.55); }
+.card-icon { color: rgba(255,255,255,.28); margin-bottom: 14px; transition: color .2s; }
+.card-icon svg { display: block; }
+.card-title { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--white); margin-bottom: 10px; }
+.card-body { font-size: 15px; font-weight: 300; color: var(--mist); line-height: 1.6; }
+.card.hi { background: rgba(16,16,16,.95); border-color: #3a3a3a; }
+
+.stat { padding: 28px 32px; background: rgba(22,22,22,.9); border: 1px solid var(--smoke); }
+.stat-label { font-size: 10px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: var(--steel); margin-bottom: 10px; }
+.stat-value { font-size: clamp(32px, 4.5vw, 58px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: 13px; font-weight: 300; color: var(--silver); margin-top: 8px; line-height: 1.5; }
+
+.flow { display: flex; align-items: flex-start; gap: 0; width: 100%; }
+.flow-step { flex: 1; padding: 20px 24px; background: rgba(20,20,20,.9); border: 1px solid var(--smoke); border-top: 2px solid transparent; cursor: pointer; transition: border-top-color .25s ease, background .25s ease; }
+.flow-step + .flow-step { border-left: none; }
+.flow-step.flow-active { border-top-color: var(--white); background: rgba(28,28,28,.95); }
+.flow-num { font-size: 26px; font-weight: 900; color: var(--steel); margin-bottom: 8px; transition: color .25s; }
+.flow-step.flow-active .flow-num { color: var(--white); }
+.flow-icon { color: rgba(255,255,255,.2); transition: color .25s; margin-bottom: 10px; }
+.flow-step.flow-active .flow-icon { color: rgba(255,255,255,.5); }
+.flow-icon svg { display: block; }
+.flow-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+.flow-body { font-size: 13px; font-weight: 300; color: var(--silver); line-height: 1.6; }
+
+.arrow-list { list-style: none; }
+.arrow-list li { font-size: clamp(14px, 1.5vw, 17px); font-weight: 300; color: var(--mist); padding: 11px 0; border-bottom: 1px solid #141414; display: flex; gap: 16px; line-height: 1.5; }
+.arrow-list li::before { content: '→'; color: rgba(255,255,255,.4); flex-shrink: 0; margin-top: 1px; }
+.arrow-list li strong { color: var(--white); font-weight: 600; }
+
+.callout { position: relative; border-left: none; padding: 18px 24px 18px 26px; margin-top: 24px; background: rgba(10,10,10,.8); }
+.callout::before { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: 0; background: rgba(255,255,255,.3); transition: height .6s .48s cubic-bezier(.2,.8,.2,1); }
+.slide.active .callout::before { height: 100%; }
+.callout p { font-size: clamp(14px, 1.5vw, 17px); font-weight: 300; color: var(--silver); line-height: 1.6; }
+.callout p strong { color: var(--white); font-weight: 600; }
+
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { font-size: 10px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--steel); padding: 10px 16px; border-bottom: 1px solid var(--smoke); text-align: left; }
+.tbl td { font-size: 14px; font-weight: 300; color: var(--silver); padding: 13px 16px; border-bottom: 1px solid #111; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.tbl td:first-child { color: var(--white); font-weight: 600; }
+.tbl tr:last-child td { border-bottom: none; }
+
+.col2 { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; width: 100%; max-width: 1100px; }
+
+.div-h { width: 36px; height: 1px; background: var(--smoke); margin: 22px 0; }
+
+.section-cover { background: transparent; }
+
+@keyframes up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.slide.active .an { animation: up .4s ease forwards; opacity: 0; }
+.slide.active .d1 { animation-delay: .04s; }
+.slide.active .d2 { animation-delay: .11s; }
+.slide.active .d3 { animation-delay: .18s; }
+.slide.active .d4 { animation-delay: .25s; }
+.slide.active .d5 { animation-delay: .32s; }
+.slide.active .d6 { animation-delay: .39s; }
+.slide.active .d7 { animation-delay: .46s; }
+.slide.active .d8 { animation-delay: .53s; }
+
+.seal { position: absolute; bottom: 36px; right: 52px; opacity: .2; }
+
+.hl { color: var(--white); }
+.w100 { width: 100%; max-width: 1100px; }
+.mw800 { max-width: 800px; }
+.mt { margin-top: 28px; }
+
+@page { size: 1600px 900px; margin: 0; }
+html.print-mode, html.print-mode body { overflow: visible !important; cursor: auto !important; width: 1600px !important; height: auto !important; background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html.print-mode #wave-bg, html.print-mode #neural, html.print-mode #spotlight, html.print-mode #grain, html.print-mode #pulse, html.print-mode #cursor, html.print-mode #cursor-ring, html.print-mode #progress, html.print-mode #nav-dots, html.print-mode .nbtn { display: none !important; }
+html.print-mode .deck { width: 1600px !important; height: auto !important; position: static !important; }
+html.print-mode .slide { position: relative !important; inset: auto !important; opacity: 1 !important; width: 1600px !important; height: 900px !important; page-break-after: always !important; break-after: page !important; display: flex !important; animation: none !important; background: #000 !important; pointer-events: auto !important; }
+html.print-mode .slide:last-child { page-break-after: auto !important; }
+html.print-mode .an { opacity: 1 !important; animation: none !important; transform: none !important; }
+html.print-mode [style*="opacity:0"] { opacity: 1 !important; }
+html.print-mode .rule { width: 36px !important; opacity: 1 !important; }
+html.print-mode .callout::before { height: 100% !important; }
+html.print-mode .t-glitch { animation: none !important; }
+html.print-mode .orbit-ring { animation: none !important; }
+html.print-mode .bc-fill { width: var(--pct, 100%) !important; }
+</style>
+</head>
+<body>
+
+<div id="wave-bg"></div>
+<canvas id="neural"></canvas>
+<div id="spotlight"></div>
+<div id="grain"></div>
+<div id="pulse"></div>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="progress"></div>
+<div id="nav-dots"></div>
+<button class="nbtn" id="np" onclick="go(-1)">&#8249;</button>
+<button class="nbtn" id="nn" onclick="go(1)">&#8250;</button>
+
+<div class="deck" id="deck">
+
+<!-- 01 CAPA -->
+<section class="slide center" id="s0">
+  <div style="display:flex;flex-direction:column;align-items:center;">
+    <img src="logo-silver.png" alt="Orbi" width="64" class="an d1" style="opacity:0; margin-bottom:40px; filter:brightness(.7);" />
+    <p class="section-tag an d2" style="opacity:0">Cassel Máquinas · Orbi Company · Abril 2026</p>
+    <h1 class="t-cover t-glitch plx an d3" style="opacity:0; text-align:center; font-weight:700; max-width:860px; margin-top:8px;" data-depth="1">
+      Implementação de CRM
+    </h1>
+    <div style="width:36px;height:1px;background:var(--smoke);margin:28px auto;" class="an d4"></div>
+    <p style="font-size:clamp(15px,1.6vw,20px); font-weight:300; color:var(--silver); text-align:center; max-width:640px;" class="an d5">
+      Fase 1. Kommo no canal de e-commerce para aumentar a taxa de conversão.
+    </p>
+  </div>
+</section>
+
+<!-- 02 SECTION BREAK 01 -->
+<section class="slide center section-cover" id="s1">
+  <div class="ghost-num">01</div>
+  <div class="section-icon-wrap an d1">
+    <svg class="section-icon-glyph" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+    </svg>
+    <div class="orbit-ring"></div>
+  </div>
+  <span class="rule an d2"></span>
+  <p class="section-tag an d3">Bloco 01</p>
+  <h2 class="t-cover plx an d4" style="font-weight:700; text-align:center; max-width:720px;" data-depth="1.2">
+    Diagnóstico
+  </h2>
+</section>
+
+<!-- 03 DIAGNÓSTICO -->
+<section class="slide" id="s2">
+  <p class="section-tag an d1">Onde a receita está vazando hoje</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    O CRM só faz sentido se houver vazamento <span class="hl">mensurável</span> para fechar.
+  </h2>
+  <div class="w100" style="display:grid; grid-template-columns:1fr 1fr; gap:1px; margin-top:16px;">
+    <div class="card an d4">
+      <div class="card-title">Conversão site para pedido</div>
+      <div class="card-body">Base atual a levantar em GA4 e Tray para definir meta objetiva da Fase 1.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-title">Leads WhatsApp por mês</div>
+      <div class="card-body">Volume atual, tempo médio de primeira resposta e perda por demora.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-title">Carrinhos abandonados</div>
+      <div class="card-body">Percentual abandonado e percentual recuperado hoje, provavelmente próximo de zero.</div>
+    </div>
+    <div class="card an d7">
+      <div class="card-title">Base inativa</div>
+      <div class="card-body">Clientes ativos há mais de 90 dias sem nova compra em categorias de recompra curta.</div>
+    </div>
+  </div>
+  <div class="callout an d8" style="max-width:900px;">
+    <p>Antes de assinar, preenchemos esses números em uma reunião de 30 min. <strong>Sem um ponto de partida medido não existe meta, e sem meta não existe decisão na reunião de revisão.</strong></p>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 04 HIPÓTESE -->
+<section class="slide" id="s3">
+  <p class="section-tag an d1">Hipótese de retorno da Fase 1</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    Três vazamentos mensuráveis que o CRM fecha.
+  </h2>
+  <div class="grid g3 w100">
+    <div class="card an d4">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+      </div>
+      <div class="card-title">Carrinho abandonado</div>
+      <div class="card-body">Hoje 0% é recuperado. Meta: recuperar entre 10% e 15% via WhatsApp nas primeiras 24h.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="card-title">Tempo de resposta</div>
+      <div class="card-body">Resposta em menos de 15 min eleva a conversão lead para pedido no canal WhatsApp.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9"/><polyline points="3 4 3 12 11 12"/></svg>
+      </div>
+      <div class="card-title">Reativação de base</div>
+      <div class="card-body">Clientes de consumíveis, EPI, peças, óleo e fio de roçadeira entram em fluxo de recompra.</div>
+    </div>
+  </div>
+  <div class="callout an d7" style="max-width:900px;">
+    <p><strong>Retorno do investimento projetado:</strong> soma do ganho das 3 frentes dividida pelo custo mensal do sistema, em meses. Número final fechado após diagnóstico.</p>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 05 SECTION BREAK 02 -->
+<section class="slide center section-cover" id="s4">
+  <div class="ghost-num">02</div>
+  <div class="section-icon-wrap an d1">
+    <svg class="section-icon-glyph" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M13 6h3a2 2 0 012 2v7"/><path d="M11 18H8a2 2 0 01-2-2V9"/>
+    </svg>
+    <div class="orbit-ring"></div>
+  </div>
+  <span class="rule an d2"></span>
+  <p class="section-tag an d3">Bloco 02</p>
+  <h2 class="t-cover plx an d4" style="font-weight:700; text-align:center; max-width:720px;" data-depth="1.2">
+    Escolha da ferramenta
+  </h2>
+</section>
+
+<!-- 06 COMPARATIVO -->
+<section class="slide" id="s5">
+  <p class="section-tag an d1">Avaliamos os concorrentes diretos do Kommo</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:28px;">
+    Por que <span class="hl">Kommo</span> e não os outros.
+  </h2>
+  <table class="tbl an d4" style="max-width:1100px;">
+    <thead>
+      <tr><th>Ferramenta</th><th>Custo/usuário</th><th>WhatsApp nativo</th><th>Caixa unificada</th><th>Automação</th><th>Curva</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Kommo</td><td>US$ 25</td><td>Oficial Meta</td><td>Tela única</td><td>Salesbot robusto</td><td>Baixa</td></tr>
+      <tr><td>Bitrix24</td><td>US$ 49</td><td>Módulo próprio</td><td>Poluído</td><td>Genérica</td><td>Alta</td></tr>
+      <tr><td>Chatguru</td><td>R$ 179</td><td>Oficial Meta</td><td>Foco WhatsApp</td><td>Chatbot, CRM raso</td><td>Baixa</td></tr>
+      <tr><td>Pipedrive + Twilio</td><td>US$ 24 + variável</td><td>Via Twilio</td><td>Não possui</td><td>Exige Zapier</td><td>Média</td></tr>
+    </tbody>
+  </table>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 07 POR QUE KOMMO -->
+<section class="slide" id="s6">
+  <p class="section-tag an d1">Três razões objetivas</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    Kommo vence onde o caso da Cassel precisa vencer.
+  </h2>
+  <div class="grid g3 w100">
+    <div class="card an d4">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
+      </div>
+      <div class="card-title">Canal principal</div>
+      <div class="card-body">Integração oficial com a Meta. Conversa vira cartão no funil sem intervenção manual.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+      </div>
+      <div class="card-title">Salesbot condicional</div>
+      <div class="card-body">Automação com lógica real, sem código. Qualificação, follow up e recuperação em um só lugar.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </div>
+      <div class="card-title">Caixa unificada</div>
+      <div class="card-body">WhatsApp, Instagram e Facebook na mesma tela. Fim da fragmentação do atendimento.</div>
+    </div>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 08 SECTION BREAK 03 -->
+<section class="slide center section-cover" id="s7">
+  <div class="ghost-num">03</div>
+  <div class="section-icon-wrap an d1">
+    <svg class="section-icon-glyph" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+    </svg>
+    <div class="orbit-ring"></div>
+  </div>
+  <span class="rule an d2"></span>
+  <p class="section-tag an d3">Bloco 03</p>
+  <h2 class="t-cover plx an d4" style="font-weight:700; text-align:center; max-width:820px;" data-depth="1.2">
+    Escopo da Fase 1
+  </h2>
+</section>
+
+<!-- 09 FUNIS -->
+<section class="slide" id="s8">
+  <p class="section-tag an d1">Três funis separados por jornada</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    Cada jornada tem sua lógica e sua métrica.
+  </h2>
+  <div class="grid g3 w100">
+    <div class="card an d4">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      </div>
+      <div class="card-title">A. Leads WhatsApp</div>
+      <div class="card-body">Novo contato, Qualificado, Orçamento enviado, Em negociação, Fechado ou Perdido com motivo.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L23 6H6"/></svg>
+      </div>
+      <div class="card-title">B. Carrinho abandonado</div>
+      <div class="card-body">Fluxo automático. Mensagem 1 em 1h, mensagem 2 em 24h. Se responder, migra para o Funil A.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/></svg>
+      </div>
+      <div class="card-title">C. Pós-venda e recompra</div>
+      <div class="card-body">Pedido Tray entra por gatilho automático. Recompra só para categorias de ciclo curto, nunca para equipamentos pesados.</div>
+    </div>
+  </div>
+  <div class="callout an d7" style="max-width:900px;">
+    <p>Etapa <strong>Perdido</strong> obrigatória com motivo (preço, prazo, sem resposta, concorrente, outro). Sem isso não há leitura real de conversão por etapa.</p>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 10 AUTOMAÇÕES -->
+<section class="slide" id="s9">
+  <p class="section-tag an d1">Cinco automações ativas na Fase 1</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:24px;">
+    O que roda sozinho assim que o sistema entra no ar.
+  </h2>
+  <ul class="arrow-list w100" style="margin-top:12px;">
+    <li class="an d4"><span><strong>Boas-vindas condicional.</strong> Primeiro contato fora do horário comercial. Nunca interrompe conversa ativa.</span></li>
+    <li class="an d5"><span><strong>Recuperação de carrinho 1h.</strong> Gatilho da Tray dispara mensagem no WhatsApp via modelo aprovado pela Meta.</span></li>
+    <li class="an d6"><span><strong>Recuperação de carrinho 24h.</strong> Segunda tentativa para quem não respondeu. Fim do fluxo após 7 dias.</span></li>
+    <li class="an d7"><span><strong>Pós-venda 7 dias.</strong> Confirmação de uso do equipamento e abertura para tirar dúvidas técnicas.</span></li>
+    <li class="an d8"><span><strong>Retomada automática do Funil A.</strong> 48h sem resposta dispara a primeira retomada. Mais 72h dispara a segunda. 5 dias fecha como Perdido.</span></li>
+  </ul>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 11 CUSTO MENSAL -->
+<section class="slide" id="s12">
+  <p class="section-tag an d1">Custo mensal transparente</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:28px;">
+    Todo custo envolvido, sem surpresa na fatura.
+  </h2>
+  <div class="col2" style="max-width:1100px;">
+    <table class="tbl an d4">
+      <thead><tr><th>Item</th><th>Valor mensal</th></tr></thead>
+      <tbody>
+        <tr><td>Kommo plano Avançado</td><td>R$ 140</td></tr>
+        <tr><td>WhatsApp oficial pela Meta</td><td>R$ 80 a 400</td></tr>
+        <tr><td>n8n (hospedagem pela Orbi)</td><td>R$ 0 a 120</td></tr>
+        <tr><td>Horas Orbi de manutenção</td><td>Incluído no contrato</td></tr>
+        <tr><td>Total estimado</td><td>R$ 340 a 660</td></tr>
+      </tbody>
+    </table>
+    <div class="an d5">
+      <div class="stat" style="margin-bottom:16px;">
+        <div class="stat-label">Configuração inicial</div>
+        <div class="stat-value">R$ 0</div>
+        <div class="stat-sub">Implementação completa incluída no contrato vigente com a Orbi.</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Plano superior</div>
+        <div class="stat-value">Não</div>
+        <div class="stat-sub">O plano Avançado cobre toda a Fase 1. Reavaliação só após 6 meses.</div>
+      </div>
+    </div>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 12 SECTION BREAK 04 -->
+<section class="slide center section-cover" id="s13">
+  <div class="ghost-num">04</div>
+  <div class="section-icon-wrap an d1">
+    <svg class="section-icon-glyph" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+    </svg>
+    <div class="orbit-ring"></div>
+  </div>
+  <span class="rule an d2"></span>
+  <p class="section-tag an d3">Bloco 04</p>
+  <h2 class="t-cover plx an d4" style="font-weight:700; text-align:center; max-width:720px;" data-depth="1.2">
+    Decisão
+  </h2>
+</section>
+
+<!-- 15 CRITÉRIOS -->
+<section class="slide" id="s14">
+  <p class="section-tag an d1">Critérios de sucesso da Fase 1</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:24px;">
+    O que define continuidade, ajuste ou reavaliação.
+  </h2>
+  <ul class="arrow-list w100" style="margin-top:8px;">
+    <li class="an d4"><span>Tempo médio de primeira resposta no WhatsApp abaixo de <strong>15 min em 80% dos contatos</strong>.</span></li>
+    <li class="an d5"><span>Taxa de recuperação de carrinho abandonado igual ou superior a <strong>10%</strong>.</span></li>
+    <li class="an d6"><span>Pelo menos <strong>50 leads</strong> movidos pelo Funil A com motivo de perda registrado.</span></li>
+    <li class="an d7"><span>André reporta <strong>uso diário da ferramenta</strong> sem depender da Orbi para operar.</span></li>
+  </ul>
+  <div class="callout an d8" style="max-width:900px;">
+    <p><strong>4 de 4:</strong> expandimos para Fase 2. <strong>2 de 4:</strong> ajustamos escopo. <strong>0 ou 1:</strong> reavaliamos inclusive a ferramenta. Assinado antes da ativação, não depois.</p>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 16 RISCOS -->
+<section class="slide" id="s15">
+  <p class="section-tag an d1">Riscos identificados e mitigação</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    O que pode dar errado e como contornamos.
+  </h2>
+  <div class="grid g3 w100">
+    <div class="card an d4">
+      <div class="card-title">Meta rejeita os modelos</div>
+      <div class="card-body">Probabilidade média, atraso de 3 a 5 dias. Mitigação: redação conservadora e submissão paralela de variações.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-title">Tray sem gatilho</div>
+      <div class="card-body">Plano atual pode não expor carrinho abandonado. Mitigação: auditoria inicial e consulta periódica via integração como alternativa.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-title">Baixa adesão do time</div>
+      <div class="card-body">Procedimento operacional escrito, sessão prática e acompanhamento diário até o uso virar rotina.</div>
+    </div>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 17 PRÓXIMOS PASSOS -->
+<section class="slide" id="s16">
+  <p class="section-tag an d1">Próximos passos</p>
+  <span class="rule an d2"></span>
+  <h2 class="t-title plx an d3" data-depth="0.7" style="margin-bottom:32px;">
+    Três ações objetivas para começar.
+  </h2>
+  <div class="grid g3 w100">
+    <div class="card an d4">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div class="card-title">01. Leitura</div>
+      <div class="card-body">Leidy e André leem a proposta e alinham dúvidas com a Orbi em reunião de 30 min.</div>
+    </div>
+    <div class="card an d5">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div class="card-title">02. Aprovação</div>
+      <div class="card-body">Leidy preenche os dados do diagnóstico e assina os critérios de sucesso da Fase 1.</div>
+    </div>
+    <div class="card an d6">
+      <div class="card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+      </div>
+      <div class="card-title">03. Início</div>
+      <div class="card-body">Orbi inicia a configuração no dia útil seguinte à assinatura.</div>
+    </div>
+  </div>
+  <div class="seal"><svg width="30" height="30" viewBox="0 0 52 52" fill="none"><path d="M26 5C14.4 5 5 14.4 5 26C5 37.6 14.4 47 26 47C37.6 47 47 37.6 47 26C47 17 40.5 9.5 32 6.5" stroke="white" stroke-width="3.5" stroke-linecap="round"/><path d="M22 46C23.8 49.5 28.2 49.5 30 46" stroke="white" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+</section>
+
+<!-- 18 FECHAMENTO -->
+<section class="slide center" id="s17">
+  <div style="display:flex;flex-direction:column;align-items:center;">
+    <img src="logo-silver.png" alt="Orbi" width="64" class="an d1" style="opacity:0; margin-bottom:40px; filter:brightness(.7);" />
+    <h2 class="t-cover t-glitch plx an d2" style="opacity:0; text-align:center; font-weight:700; max-width:900px; line-height:.97;" data-depth="1">
+      O CRM certo é o que a equipe <span class="hl">usa todo dia</span>.
+    </h2>
+    <div style="width:36px;height:1px;background:var(--smoke);margin:28px auto;" class="an d3"></div>
+    <p style="font-size:clamp(15px,1.6vw,20px); font-weight:300; color:var(--silver); text-align:center; max-width:640px;" class="an d4">
+      Fase 1 simples por escolha. Expansão acontece com dado na mão, nunca por achismo.
+    </p>
+    <p style="font-size:11px; font-weight:600; letter-spacing:.25em; text-transform:uppercase; color:var(--steel); text-align:center; margin-top:48px;" class="an d5">
+      Orbi Company · 2026
+    </p>
+  </div>
+</section>
+
+</div><!-- /deck -->
+
+<script>
+(function() {
+  const base = '';
+  const files = ['wave-01.png','wave-02.png','wave-03.png','wave-04.png','wave-05.png','wave-6.png','wave-7.png','wave-8.png','wave-9.png','wave-10.png','wave-11.png','wave-12.png','wave-13.png','wave-14.png','wave-15.png','wave-16.png','wave-17.png','wave-18.png','wave-19.png','wave-20.png','wave-21.png'];
+  const container = document.getElementById('wave-bg');
+  const imgs = files.map((f, i) => {
+    const img = document.createElement('img');
+    img.src = base + f;
+    if (i === 0) img.classList.add('visible');
+    container.appendChild(img);
+    return img;
+  });
+  let wc = 0;
+  setInterval(() => {
+    imgs[wc].classList.remove('visible');
+    wc = (wc + 1) % imgs.length;
+    imgs[wc].classList.add('visible');
+  }, 4000);
+})();
+
+(function() {
+  const c = document.getElementById('neural');
+  const ctx = c.getContext('2d');
+  let W, H;
+  function resize() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  const N = 160;
+  const nodes = Array.from({length: N}, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    vx: (Math.random() - .5) * .25,
+    vy: (Math.random() - .5) * .25,
+    r: Math.random() * 2.2 + .6,
+  }));
+  const pulses = [];
+  const MAX_PULSES = 18;
+  function spawnPulse(fromIdx) {
+    if (pulses.length >= MAX_PULSES) return;
+    const origin = fromIdx !== undefined ? fromIdx : Math.floor(Math.random() * N);
+    const a = nodes[origin];
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const j = Math.floor(Math.random() * N);
+      if (j === origin) continue;
+      const b = nodes[j];
+      const dx = a.x - b.x, dy = a.y - b.y;
+      if (Math.sqrt(dx*dx + dy*dy) < 160) {
+        pulses.push({ i: origin, j, t: 0, speed: 0.005 + Math.random() * 0.009 });
+        return;
+      }
+    }
+  }
+  setTimeout(() => { for (let k = 0; k < 6; k++) spawnPulse(); }, 600);
+  setInterval(() => { if (pulses.length < 8) spawnPulse(); }, 350);
+  function tick() {
+    ctx.clearRect(0, 0, W, H);
+    for (let i = 0; i < N; i++) {
+      const a = nodes[i];
+      a.x += a.vx; a.y += a.vy;
+      if (a.x < 0 || a.x > W) a.vx *= -1;
+      if (a.y < 0 || a.y > H) a.vy *= -1;
+      for (let j = i + 1; j < N; j++) {
+        const b = nodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.sqrt(dx*dx + dy*dy);
+        if (d < 160) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(255,255,255,${(1 - d/160) * .14})`;
+          ctx.lineWidth = .5; ctx.stroke();
+        }
+      }
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.28)';
+      ctx.fill();
+    }
+    for (let k = pulses.length - 1; k >= 0; k--) {
+      const p = pulses[k];
+      const a = nodes[p.i], b = nodes[p.j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx*dx + dy*dy);
+      if (d >= 160) { pulses.splice(k, 1); continue; }
+      p.t += p.speed;
+      if (p.t >= 1) {
+        pulses.splice(k, 1);
+        const bursts = Math.random() < 0.55 ? 1 : (Math.random() < 0.25 ? 2 : 0);
+        for (let b2 = 0; b2 < bursts; b2++) spawnPulse(p.j);
+        continue;
+      }
+      const px = a.x + dx * p.t;
+      const py = a.y + dy * p.t;
+      const trailT = Math.max(0, p.t - 0.14);
+      const tx0 = a.x + dx * trailT, ty0 = a.y + dy * trailT;
+      const trail = ctx.createLinearGradient(tx0, ty0, px, py);
+      trail.addColorStop(0, 'rgba(255,255,255,0)');
+      trail.addColorStop(1, 'rgba(255,255,255,0.65)');
+      ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(px, py);
+      ctx.strokeStyle = trail; ctx.lineWidth = 1.4; ctx.stroke();
+      const glow = ctx.createRadialGradient(px, py, 0, px, py, 6);
+      glow.addColorStop(0,    'rgba(255,255,255,0.92)');
+      glow.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+      glow.addColorStop(1,    'rgba(255,255,255,0)');
+      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fillStyle = glow; ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+const spotlight = document.getElementById('spotlight');
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  spotlight.style.background = `radial-gradient(circle 420px at ${mx}px ${my}px, rgba(255,255,255,.05) 0%, transparent 70%)`;
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  cursorRing.style.left = mx + 'px'; cursorRing.style.top = my + 'px';
+  const px = (e.clientX / window.innerWidth - 0.5);
+  const py = (e.clientY / window.innerHeight - 0.5);
+  document.querySelectorAll('.slide.active .plx').forEach(el => {
+    const depth = parseFloat(el.dataset.depth || '1');
+    el.style.transform = `translate(${px * -9 * depth}px, ${py * -5 * depth}px)`;
+  });
+});
+document.addEventListener('mousedown', () => { cursorRing.style.width = '48px'; cursorRing.style.height = '48px'; cursorRing.style.opacity = '.4'; });
+document.addEventListener('mouseup',   () => { cursorRing.style.width = '36px'; cursorRing.style.height = '36px'; cursorRing.style.opacity = '1'; });
+
+const pulseEl = document.getElementById('pulse');
+function firePulse() {
+  pulseEl.classList.remove('fire');
+  void pulseEl.offsetWidth;
+  pulseEl.classList.add('fire');
+}
+
+function fmtBR(n, fmt) {
+  if (fmt === 'currency') return 'R$ ' + Math.round(n).toLocaleString('pt-BR');
+  if (fmt === 'decimal2') return n.toFixed(2).replace('.', ',');
+  if (fmt === 'decimal1') return n.toFixed(1).replace('.', ',');
+  return Math.round(n).toLocaleString('pt-BR');
+}
+function startCounter(el) {
+  const target = parseFloat(el.dataset.count);
+  const fmt = el.dataset.fmt || 'int';
+  const dur = 1000, t0 = performance.now();
+  function tick(now) {
+    const t = Math.min((now - t0) / dur, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmtBR(target * ease, fmt);
+    if (t < 1) requestAnimationFrame(tick);
+    else el.textContent = fmtBR(target, fmt);
+  }
+  requestAnimationFrame(tick);
+}
+
+function selectFlow(el) {
+  const parent = el.closest('.flow');
+  if (!parent) return;
+  parent.querySelectorAll('.flow-step').forEach(s => s.classList.remove('flow-active'));
+  el.classList.add('flow-active');
+}
+
+function selectCard(el) {
+  const parent = el.closest('.grid');
+  if (!parent) return;
+  const isActive = el.classList.contains('card-active');
+  parent.querySelectorAll('.card').forEach(c => c.classList.remove('card-active'));
+  if (!isActive) el.classList.add('card-active');
+}
+
+if (new URLSearchParams(location.search).get('print') === '1') {
+  document.documentElement.classList.add('print-mode');
+  document.querySelectorAll('[style*="opacity:0"]').forEach(el => { el.style.opacity = '1'; });
+}
+const slides = document.querySelectorAll('.slide');
+let cur = 0;
+const total = slides.length;
+const dotsWrap = document.getElementById('nav-dots');
+slides.forEach((_, i) => {
+  const dot = document.createElement('div');
+  dot.className = 'nav-dot';
+  dot.addEventListener('click', e => {
+    e.stopPropagation();
+    if (i !== cur) {
+      const dir = i > cur ? 'right' : 'left';
+      firePulse();
+      resetSlide(slides[i]);
+      cur = i;
+      render(dir);
+    }
+  });
+  dotsWrap.appendChild(dot);
+});
+
+function resetSlide(s) {
+  s.querySelectorAll('.bc-fill').forEach(f => { f.style.transition = 'none'; f.style.width = '0%'; });
+  s.querySelectorAll('.bc-delta').forEach(d => { d.style.transition = 'none'; d.style.opacity = '0'; });
+}
+
+function triggerSlide(s) {
+  setTimeout(() => {
+    s.querySelectorAll('.bc-fill[data-pct]').forEach((el, j) => {
+      setTimeout(() => {
+        el.style.transition = 'width .85s cubic-bezier(.2,.8,.2,1)';
+        el.style.width = el.dataset.pct + '%';
+      }, j * 60);
+    });
+  }, 280);
+  setTimeout(() => {
+    s.querySelectorAll('.bc-delta').forEach(el => {
+      el.style.transition = 'opacity .4s ease';
+      el.style.opacity = '1';
+    });
+  }, 1250);
+  setTimeout(() => {
+    s.querySelectorAll('[data-count]').forEach(el => startCounter(el));
+  }, 380);
+}
+
+function render(dir) {
+  slides.forEach((s, i) => {
+    s.classList.toggle('active', i === cur);
+    s.classList.remove('anim-right', 'anim-left');
+  });
+  if (dir) {
+    void slides[cur].offsetWidth;
+    slides[cur].classList.add('anim-' + dir);
+  }
+  document.getElementById('progress').style.width = (cur / (total - 1) * 100) + '%';
+  document.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('dot-active', i === cur));
+  triggerSlide(slides[cur]);
+  document.querySelectorAll('.plx').forEach(el => { el.style.transform = ''; });
+}
+
+function go(d) {
+  const n = cur + d;
+  if (n >= 0 && n < total) {
+    firePulse();
+    resetSlide(slides[n]);
+    const dir = d > 0 ? 'right' : 'left';
+    setTimeout(() => { cur = n; render(dir); }, 80);
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if ([' ', 'ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) { e.preventDefault(); go(1); }
+  if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+  if (e.key === 'Home') { cur = 0; render(); }
+  if (e.key === 'End') { cur = total - 1; render(); }
+});
+
+let tx = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+document.addEventListener('touchend', e => {
+  const d = e.changedTouches[0].clientX - tx;
+  if (Math.abs(d) > 50) go(d < 0 ? 1 : -1);
+});
+
+document.getElementById('deck').addEventListener('click', e => {
+  if (e.target.closest('.nbtn') || e.target.closest('#nav-dots')) return;
+  if (e.target.closest('.flow-step') || e.target.closest('.card[onclick]')) return;
+  go(e.clientX > window.innerWidth / 2 ? 1 : -1);
+});
+
+render();
+</script>
+</body>
+</html>
